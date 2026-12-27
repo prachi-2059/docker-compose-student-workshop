@@ -1,0 +1,61 @@
+name: Deploy Chatbot Stack
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, docker-deploy]
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Create .env from secrets
+        run: |
+          umask 077
+          cat > .env <<EOF
+          MYSQL_ROOT_PASSWORD=${{ secrets.MYSQL_ROOT_PASSWORD }}
+          MYSQL_DATABASE=chatbot_db
+          MYSQL_USER=chatbot_user
+          MYSQL_PASSWORD=${{ secrets.MYSQL_PASSWORD }}
+          DB_HOST=database
+          DB_USER=chatbot_user
+          DB_PASSWORD=${{ secrets.MYSQL_PASSWORD }}
+          DB_NAME=chatbot_db
+          EOF
+          chmod 600 .env
+
+      - name: Validate Compose config
+        run: docker compose config -q
+
+      - name: Build images
+        run: docker compose build
+
+      - name: Deploy stack
+        run: docker compose up -d --remove-orphans
+
+      - name: Wait for health and smoke test
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health | grep -q '"status":"ok"'; then
+              echo "Health OK"
+              exit 0
+            fi
+            echo "Waiting... ($i/30)"
+            sleep 5
+          done
+          echo "Health check FAILED"
+          docker compose ps
+          docker compose logs --tail=100
+          exit 1
+
+      - name: Cleanup .env on failure
+        if: failure()
+        run: rm -f .env
