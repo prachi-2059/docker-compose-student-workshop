@@ -20,7 +20,7 @@ jobs:
       - name: Create .env from secrets
         run: |
           umask 077
-          cat > .env <<EOF
+          cat > .env <<ENVEOF
           MYSQL_ROOT_PASSWORD=${{ secrets.MYSQL_ROOT_PASSWORD }}
           MYSQL_DATABASE=chatbot_db
           MYSQL_USER=chatbot_user
@@ -29,7 +29,7 @@ jobs:
           DB_USER=chatbot_user
           DB_PASSWORD=${{ secrets.MYSQL_PASSWORD }}
           DB_NAME=chatbot_db
-          EOF
+          ENVEOF
           chmod 600 .env
 
       - name: Validate Compose config
